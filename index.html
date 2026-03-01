@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Cotas de Impressão (Colaborativo)</title>
+    <style>
+        /* (mesmo estilo do código anterior, mantido por brevidade) */
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+        body { background: #f3f5f9; margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .card { max-width: 1300px; width: 100%; background: white; border-radius: 32px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); overflow: hidden; padding: 2rem 1.5rem; }
+        h1 { font-size: 2rem; font-weight: 600; margin: 0 0 0.25rem 0; color: #1e293b; display: flex; align-items: center; gap: 12px; }
+        h1 small { font-size: 0.9rem; font-weight: 400; background: #e9eef4; color: #334155; padding: 6px 14px; border-radius: 40px; }
+        .subtitle { color: #475569; margin-top: 4px; margin-bottom: 28px; border-left: 5px solid #3b82f6; padding-left: 18px; font-weight: 350; }
+        .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 28px; }
+        .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+        .btn { background: white; border: 1px solid #cbd5e1; padding: 10px 24px; border-radius: 60px; font-weight: 500; font-size: 0.95rem; color: #1e293b; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: #1e293b; border-color: #1e293b; color: white; }
+        .btn-primary:hover { background: #0f172a; }
+        .btn-outline-blue { border-color: #94a3b8; background: #f8fafc; }
+        .btn-outline-blue:hover { background: #eef2ff; border-color: #6366f1; }
+        .stats { background: #f1f4f9; border-radius: 40px; padding: 10px 25px; font-weight: 500; color: #0f172a; }
+        .stats span { font-weight: 700; color: #3b82f6; margin-left: 6px; }
+        .table-wrapper { border-radius: 24px; border: 1px solid #e2e8f0; background: white; overflow-x: auto; margin-bottom: 35px; }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; }
+        th { background: #f8fafc; color: #334155; font-weight: 600; padding: 18px 12px; text-align: left; border-bottom: 2px solid #d1d9e6; }
+        td { padding: 14px 12px; border-bottom: 1px solid #e9eef2; color: #1e293b; }
+        .prof-name { font-weight: 600; color: #0c1b33; }
+        .numeric { font-family: monospace; font-weight: 500; text-align: right; padding-right: 22px; }
+        .cota-total { color: #075985; font-weight: 600; }
+        .usado { color: #b45309; }
+        .restante { font-weight: 650; color: #0f5e3f; }
+        .restante.alerta { color: #b91c1c; font-weight: 700; }
+        .acao-form { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+        .input-qtd { width: 85px; padding: 10px 8px; border: 1px solid #cbd5e1; border-radius: 26px; text-align: center; font-weight: 500; }
+        .input-qtd:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .btn-registrar { background: #dbeafe; border: none; border-radius: 40px; padding: 9px 20px; font-size: 0.85rem; font-weight: 600; color: #1e40af; cursor: pointer; border: 1px solid #bfdbfe; }
+        .btn-registrar:hover { background: #3b82f6; color: white; }
+        .btn-limpar { background: #fee2e2; border: 1px solid #fecaca; color: #991b1b; border-radius: 40px; padding: 9px 18px; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+        .btn-limpar:hover { background: #ef4444; color: white; }
+        .relatorio-box { background: #f1f5f9; border-radius: 32px; padding: 1.8rem; border: 1px solid #d9e2ef; }
+        .relatorio-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; }
+        .relatorio-header h2 { margin: 0; font-size: 1.7rem; font-weight: 550; color: #0b263b; }
+        .badge-mes { background: #1e293b; color: white; padding: 7px 24px; border-radius: 40px; font-weight: 500; }
+        .tabela-relatorio { width: 100%; border-collapse: collapse; background: white; border-radius: 24px; overflow: hidden; }
+        .tabela-relatorio th { background: #e9edf3; padding: 14px 16px; }
+        .tabela-relatorio td { padding: 12px 16px; }
+        .footer-info { margin-top: 25px; font-size: 0.9rem; color: #475569; display: flex; gap: 28px; flex-wrap: wrap; }
+        .reset-mes { margin-left: auto; }
+    </style>
+</head>
+<body>
+<div class="card" id="app">
+    <h1>🖨️ Controle colaborativo de cotas <small>professores</small></h1>
+    <div class="subtitle">
+        Dados compartilhados em tempo real via Firebase
+    </div>
+
+    <div class="toolbar">
+        <div class="btn-group">
+            <button class="btn btn-outline-blue" id="btnRelatorio">📋 Atualizar relatório mensal</button>
+            <button class="btn" id="btnResetMes">🔄 Resetar mês (todos os professores)</button>
+        </div>
+        <div class="stats" id="totalGeral">Carregando...</div>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="tabela-professores">
+            <thead>
+                <tr>
+                    <th>Professor</th>
+                    <th>Cota total</th>
+                    <th>Usado no mês</th>
+                    <th>Restante</th>
+                    <th>Registrar impressão</th>
+                </tr>
+            </thead>
+            <tbody id="corpo-tabela"></tbody>
+        </table>
+    </div>
+
+    <div class="relatorio-box" id="relatorioSection">
+        <div class="relatorio-header">
+            <h2>📊 Relatório mensal de impressões</h2>
+            <div class="badge-mes" id="mesReferencia">Mês atual</div>
+        </div>
+        <div id="relatorioConteudo">
+            <table class="tabela-relatorio">
+                <thead><tr><th>Professor</th><th>Total usado (cópias)</th></tr></thead>
+                <tbody id="relatorioCorpo"></tbody>
+            </table>
+        </div>
+        <div class="footer-info">
+            <span>✅ As alterações são compartilhadas ao vivo.</span>
+            <span class="reset-mes">📅 Cotas mensais fixas.</span>
+        </div>
+    </div>
+</div>
+
+<!-- Inclua a SDK do Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+    (function() {
+        // ==================== CONFIGURAÇÕES DO FIREBASE ====================
+        // COLE AQUI O OBJETO firebaseConfig QUE VOCÊ COPIOU DO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSy...",          // SUBSTITUA PELOS SEUS DADOS
+            authDomain: "seu-projeto.firebaseapp.com",
+            databaseURL: "https://seu-projeto-default-rtdb.firebaseio.com",
+            projectId: "seu-projeto",
+            storageBucket: "seu-projeto.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abc123"
+        };
+        // ===================================================================
+
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const usosRef = database.ref('controle_impressoes/usos');
+
+        // ---------- DADOS DOS PROFESSORES (FIXOS, DO ARQUIVO) ----------
+        const rawCSV = [
+            ["ADAUTO LUCIO CAETANO VILLELA",37],
+            ["ALEXANDRE GRAÇA FARIA",61],
+            ["ALINE GARCIA RODERO TAKAHIRA",342],
+            ["ALTAIR DOS SANTOS BERNARDO JUNIOR",131],
+            ["AMITZA TORRES VIEIRA",40],
+            ["ANA PAULA GRILLO EL JAICK",45],
+            ["ANDERSON BASTOS MARTINS",22],
+            ["ANDRÉ RODRIGUES BERTACCHI",86],
+            ["BARBARA NAYLA PINEIRO DE CASTRO PESSOA",101],
+            ["CARLA COUTO DE PAULA SILVÉRIO",92],
+            ["CARLOS ANTONIO JACINTO",247],
+            ["CAROL MARTINS DA ROCHA",120],
+            ["CAROLINA ALVES MAGALDI",60],
+            ["CHARLENE MARTINS MIOTTI",24],
+            ["CLARA NOVOA GONÇALVES VILLARINHO",27],
+            ["CRISTINA RIBEIRO VILLACA",133],
+            ["DANIELA DA SILVA VIEIRA",27],
+            ["DENISE BARROS WEISS",18],
+            ["EDMON NETO DE OLIVEIRA",80],
+            ["ELENA SANTI",67],
+            ["FABIO DA SILVA FORTES",40],
+            ["FABRICIO TAVARES DE MORAES",43],
+            ["FERNANDA BARROSO E SILVA",88],
+            ["FERNANDA CUNHA SOUSA",27],
+            ["FERNANDA HENRIQUES DIAS",70],
+            ["FERNANDA MURAD MACHADO",76],
+            ["GABRIELA DETONI RODRIGUES",86],
+            ["HADASSA RODRIGUES SANTOS",462],
+            ["HENRIQUE PROVINZANO AMARAL",39],
+            ["JOSYANE MALTA NASCIMENTO",51],
+            ["JULIA SIMONE FERREIRA",65],
+            ["LAURA SILVEIRA BOTELHO",85],
+            ["LUIS CARLOS LIMA CARPINETTI",80],
+            ["LUIZ FERNANDO MATOS ROCHA",35],
+            ["MARIA CRISTINA LOBO NAME",31],
+            ["MARTA CRISTINA DA SILVA",58],
+            ["MICHEL MINGOTE FERREIRA DE AZARA",31],
+            ["NATALIA SATHLER SIGILIANO",61],
+            ["NOEMI TELES DE MELO",56],
+            ["PATRICIA FABIANE AMARAL DA CUNHA LACERDA",77],
+            ["PATRICIA NORA DE SOUZA RIBEIRO",70],
+            ["PAULA ROBERTA GABBAI ARMELIN",71],
+            ["PEDRO BUSTAMANTE TEIXEIRA",86],
+            ["PRISCA RITA AGUSTONI DE ALMEIDA PEREIRA",58],
+            ["RAQUEL FELLET LAWALL",358],
+            ["RODRIGO GERALDO MENDES",2],
+            ["ROGERIO DE SOUZA SERGIO FERREIRA",45],
+            ["ROSANI KRISTINE PARAISO GARCIA",118],
+            ["SANDRA APARECIDA FARIA DE ALMEIDA",59],
+            ["SILVINA LILIANA CARRIZO",32],
+            ["THIAGO MATTOS DE OLIVEIRA",36]
+        ];
+
+        // Mapa de cotas totais (nome -> total)
+        const cotasMap = new Map();
+        rawCSV.forEach(([nome, total]) => cotasMap.set(nome, total));
+
+        // Referência para o nó de usos (inicializa se vazio)
+        usosRef.once('value', (snapshot) => {
+            if (!snapshot.exists()) {
+                // Cria um objeto com zeros para todos os professores
+                const usosIniciais = {};
+                for (let nome of cotasMap.keys()) {
+                    usosIniciais[nome] = 0;
+                }
+                usosRef.set(usosIniciais);
+            }
+        });
+
+        // Mantém uma cópia local dos usos para renderização rápida
+        let usos = {};
+
+        // Escuta todas as mudanças no banco
+        usosRef.on('value', (snapshot) => {
+            usos = snapshot.val() || {};
+            renderizarTabela();
+            gerarRelatorio();
+        });
+
+        // ----- Funções de atualização da interface -----
+        function renderizarTabela() {
+            const tbody = document.getElementById('corpo-tabela');
+            if (!tbody) return;
+            let html = '';
+            let somaUsada = 0;
+            let somaTotal = 0;
+
+            const nomesOrdenados = Array.from(cotasMap.keys()).sort((a,b) => a.localeCompare(b));
+
+            for (let nome of nomesOrdenados) {
+                const total = cotasMap.get(nome);
+                const usado = usos[nome] || 0;
+                const restante = total - usado;
+                somaUsada += usado;
+                somaTotal += total;
+
+                const restanteClasse = restante < 0 ? 'restante alerta' : 'restante';
+                const restanteExibido = restante < 0 ? `${restante} ⚠️` : restante;
+
+                html += `<tr>
+                    <td class="prof-name">${nome}</td>
+                    <td class="numeric cota-total">${total}</td>
+                    <td class="numeric usado">${usado}</td>
+                    <td class="numeric ${restante < 0 ? 'alerta' : 'restante'}">${restanteExibido}</td>
+                    <td>
+                        <div class="acao-form">
+                            <input type="number" min="1" class="input-qtd" id="qtd-${nome.replace(/\s/g,'_')}" placeholder="qtd" value="1">
+                            <button class="btn-registrar" data-nome="${nome}">Registrar</button>
+                            <button class="btn-limpar" data-limpar="${nome}" title="Zerar usado deste professor">↺</button>
+                        </div>
+                    </td>
+                </tr>`;
+            }
+
+            tbody.innerHTML = html;
+
+            document.getElementById('totalGeral').innerHTML = `📄 Total usado: <span>${somaUsada}</span> / <span>${somaTotal}</span> cópias (restante geral: ${somaTotal - somaUsada})`;
+
+            // Reattach events
+            document.querySelectorAll('.btn-registrar').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const nome = e.currentTarget.dataset.nome;
+                    const inputId = `qtd-${nome.replace(/\s/g,'_')}`;
+                    const input = document.getElementById(inputId);
+                    if (!input) return;
+                    const qtd = parseInt(input.value, 10);
+                    registrarUso(nome, qtd);
+                });
+            });
+
+            document.querySelectorAll('.btn-limpar').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const nome = e.currentTarget.dataset.limpar;
+                    if (nome && confirm(`Zerar impressões usadas de ${nome}?`)) {
+                        // Atualiza diretamente no Firebase
+                        usosRef.child(nome).set(0);
+                    }
+                });
+            });
+        }
+
+        function registrarUso(nome, qtd) {
+            if (!nome) return;
+            if (isNaN(qtd) || qtd <= 0) {
+                alert('Por favor, insira uma quantidade válida (maior que zero).');
+                return;
+            }
+
+            const total = cotasMap.get(nome);
+            const usadoAtual = usos[nome] || 0;
+            const novoUsado = usadoAtual + qtd;
+
+            if (novoUsado > total) {
+                if (!confirm(`Atenção: essa impressão excede a cota total (${total} cópias). Restante atual: ${total - usadoAtual}. Deseja continuar?`)) {
+                    return;
+                }
+            }
+
+            // Salva no Firebase
+            usosRef.child(nome).set(novoUsado);
+        }
+
+        function gerarRelatorio() {
+            const tbody = document.getElementById('relatorioCorpo');
+            if (!tbody) return;
+
+            const nomes = Array.from(cotasMap.keys()).sort((a,b) => a.localeCompare(b));
+            let linhas = '';
+            let totalCopias = 0;
+            for (let nome of nomes) {
+                const usado = usos[nome] || 0;
+                linhas += `<tr><td>${nome}</td><td class="numeric">${usado}</td></tr>`;
+                totalCopias += usado;
+            }
+            linhas += `<tr style="background:#f0f4fa; font-weight:700;"><td>TOTAL DE CÓPIAS NO MÊS</td><td class="numeric">${totalCopias}</td></tr>`;
+            tbody.innerHTML = linhas;
+
+            const hoje = new Date();
+            const mes = hoje.toLocaleString('pt-BR', { month: 'long' });
+            const ano = hoje.getFullYear();
+            document.getElementById('mesReferencia').innerText = `${mes} ${ano}`.replace(/^[a-z]/, l => l.toUpperCase());
+        }
+
+        // Resetar mês (zerar todos)
+        document.getElementById('btnResetMes').addEventListener('click', () => {
+            if (confirm('Tem certeza? Isso vai zerar o usado de TODOS os professores para este mês.')) {
+                const updates = {};
+                for (let nome of cotasMap.keys()) {
+                    updates[nome] = 0;
+                }
+                usosRef.update(updates);
+            }
+        });
+
+        document.getElementById('btnRelatorio').addEventListener('click', () => {
+            gerarRelatorio();
+            const btn = document.getElementById('btnRelatorio');
+            btn.innerText = '✅ Relatório atualizado';
+            setTimeout(() => {
+                btn.innerText = '📋 Atualizar relatório mensal';
+            }, 1000);
+        });
+    })();
+</script>
+</body>
+</html>
